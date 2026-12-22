@@ -1,7 +1,7 @@
 ## rtables 0.6.17.9000
 
 ### Bug Fixes
- * `update_ref_indexing()` (called at the end of `build_table()`) no longer calls `make_row_df()` when the table has no referential footnotes, so cells are no longer formatted during tabulation.
+ * `update_ref_indexing()` (called at the end of `build_table()`) no longer calls `make_row_df()` when the table has no referential footnotes. Only rows with a cell that could fail to format (format functions, format labels that do not match the value's length, non-numeric values) are still formatted, so `build_table()` raises the same formatting errors as before.
 
 ## rtables 0.6.17
 
