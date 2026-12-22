@@ -1,5 +1,8 @@
 ## rtables 0.6.17.9000
 
+### Miscellaneous
+ * `make_row_df()` is faster on large tables: it builds the `data.frame` once instead of one `data.frame` per row and an `rbind()` at every level of the tree. The output is unchanged.
+
 ## rtables 0.6.17
 
 ### New Features
