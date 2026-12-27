@@ -171,6 +171,96 @@ col_dfrow <- function(col,
   )
 }
 
+## one column as a plain list with the fields of col_dfrow(); make_col_df() combines all
+## of them into the column data.frame at once (.col_recs_to_df()) instead of building a
+## one-row data.frame per column and rbind()ing them level by level
+.col_dfrec <- function(col,
+                       nm = obj_name(col),
+                       lab = obj_label(col),
+                       cnum,
+                       pth = NULL,
+                       sibpos = NA_integer_,
+                       nsibs = NA_integer_,
+                       leaf_indices = cnum,
+                       span = length(leaf_indices),
+                       col_fnotes = list(),
+                       col_count = facet_colcount(col, NULL),
+                       ccount_visible = disp_ccounts(col),
+                       ccount_format = colcount_format(col),
+                       ccount_na_str,
+                       global_cc_format) {
+  if (is.null(pth)) {
+    pth <- pos_to_path(tree_pos(col))
+  }
+  list(
+    name = nm,
+    label = lab,
+    abs_pos = cnum,
+    path = pth,
+    pos_in_siblings = sibpos,
+    n_siblings = nsibs,
+    leaf_indices = leaf_indices,
+    total_span = span,
+    col_fnotes = col_fnotes,
+    n_col_fnotes = length(col_fnotes),
+    col_count = col_count,
+    ccount_visible = ccount_visible,
+    ccount_format = ccount_format %||% global_cc_format,
+    ccount_na_str = ccount_na_str
+  )
+}
+
+.col_df_scalar_fields <- c(
+  "name", "label", "abs_pos", "pos_in_siblings", "n_siblings", "total_span",
+  "n_col_fnotes", "col_count", "ccount_visible", "ccount_format", "ccount_na_str"
+)
+.col_df_list_fields <- c("path", "leaf_indices", "col_fnotes")
+
+## same data.frame as do.call(rbind, lapply(recs, <one-row data.frame>)); falls back to that when
+## a field is not a single unnamed value (where data.frame() would recycle or use its names)
+.col_recs_to_df <- function(recs) {
+  n <- length(recs)
+  scalars <- lapply(.col_df_scalar_fields, function(f) unlist(lapply(recs, `[[`, f)))
+  names(scalars) <- .col_df_scalar_fields
+  scalar_ok <- all(vapply(scalars, function(v) {
+    length(v) == n && is.null(names(v)) && !is.factor(v)
+  }, NA))
+  if (!scalar_ok) {
+    return(do.call(rbind, lapply(recs, function(r) {
+      data.frame(
+        stringsAsFactors = FALSE,
+        name = r$name, label = r$label, abs_pos = r$abs_pos, path = I(list(r$path)),
+        pos_in_siblings = r$pos_in_siblings, n_siblings = r$n_siblings,
+        leaf_indices = I(list(r$leaf_indices)), total_span = r$total_span,
+        col_fnotes = I(list(r$col_fnotes)), n_col_fnotes = r$n_col_fnotes,
+        col_count = r$col_count, ccount_visible = r$ccount_visible,
+        ccount_format = r$ccount_format, ccount_na_str = r$ccount_na_str
+      )
+    })))
+  }
+  lcol <- function(f) I(lapply(recs, `[[`, f))
+  structure(
+    list(
+      name = scalars$name,
+      label = scalars$label,
+      abs_pos = scalars$abs_pos,
+      path = lcol("path"),
+      pos_in_siblings = scalars$pos_in_siblings,
+      n_siblings = scalars$n_siblings,
+      leaf_indices = lcol("leaf_indices"),
+      total_span = scalars$total_span,
+      col_fnotes = lcol("col_fnotes"),
+      n_col_fnotes = scalars$n_col_fnotes,
+      col_count = scalars$col_count,
+      ccount_visible = scalars$ccount_visible,
+      ccount_format = scalars$ccount_format,
+      ccount_na_str = scalars$ccount_na_str
+    ),
+    class = "data.frame",
+    row.names = .set_row_names(n)
+  )
+}
+
 pos_to_path <- function(pos) {
   spls <- pos_splits(pos)
   vals <- pos_splvals(pos)
@@ -536,7 +626,7 @@ make_col_df <- function(tt,
     global_cc_format = ccount_format
   ) ## nsiblings includes current so 1 means "only child"
 
-  do.call(rbind, rows)
+  .col_recs_to_df(rows)
 }
 
 setMethod(
@@ -547,7 +637,7 @@ setMethod(
            nsibs,
            na_str,
            global_cc_format) {
-    list(col_dfrow(
+    list(.col_dfrec(
       col = ct,
       cnum = colnum,
       sibpos = sibpos,
@@ -572,26 +662,25 @@ setMethod(
     ret <- vector("list", length(kids))
     for (i in seq_along(kids)) {
       k <- kids[[i]]
-      newrows <- do.call(
-        rbind,
-        inner_col_df(k,
-          colnum = colnum,
-          sibpos = i,
-          nsibs = length(kids),
-          visible_only = visible_only,
-          na_str = na_str,
-          global_cc_format = global_cc_format
-        )
+      newrows <- inner_col_df(k,
+        colnum = colnum,
+        sibpos = i,
+        nsibs = length(kids),
+        visible_only = visible_only,
+        na_str = na_str,
+        global_cc_format = global_cc_format
       )
-      colnum <- max(newrows$abs_pos, colnum, na.rm = TRUE) + 1
+      colnum <- max(unlist(lapply(newrows, `[[`, "abs_pos")), colnum, na.rm = TRUE) + 1
       ret[[i]] <- newrows
     }
+    ret <- unlist(ret, recursive = FALSE)
 
     if (!visible_only) {
-      allindices <- unlist(lapply(ret, function(df) df$abs_pos[!is.na(df$abs_pos)]))
+      allindices <- unlist(lapply(ret, `[[`, "abs_pos"))
+      allindices <- allindices[!is.na(allindices)]
       thispth <- pos_to_path(tree_pos(ct))
       if (any(nzchar(thispth))) {
-        thisone <- list(col_dfrow(
+        thisone <- list(.col_dfrec(
           col = ct,
           cnum = NA_integer_,
           leaf_indices = allindices,

@@ -1,5 +1,8 @@
 ## rtables 0.6.17.9000
 
+### Miscellaneous
+ * `make_col_df()` builds the column `data.frame` once from all columns instead of a one-row `data.frame` per column `rbind()`ed level by level (same result, about 13x faster).
+
 ## rtables 0.6.17
 
 ### New Features
