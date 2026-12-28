@@ -34,7 +34,46 @@ col_paths <- function(x) {
   if (!is(coltree(x), "LayoutColTree")) {
     stop("I don't know how to extract the column paths from an object of class ", class(x))
   }
-  make_col_df(x, visible_only = TRUE)$path
+  col_df(x, visible_only = TRUE)$path
+}
+
+## Column data.frame of `x`: `make_col_df(x, visible_only = FALSE)`, stored with the column
+## information (see update_col_df_cache()); computed on the fly when not stored (e.g. an object
+## saved with an older version). `visible_only = TRUE` keeps the leaf columns only.
+col_df <- function(x, visible_only = FALSE) {
+  cinfo <- if (is(x, "VTableNodeInfo")) col_info(x) else x
+  cdf <- if (is(cinfo, "InstantiatedColumnInfo") && .hasSlot(cinfo, "col_df_cache")) cinfo@col_df_cache
+  if (is.null(cdf)) {
+    return(make_col_df(x, visible_only = visible_only))
+  }
+  if (visible_only) {
+    cdf <- cdf[!is.na(cdf$abs_pos), , drop = FALSE] ## is.na(abs_pos) -> non-leaf column structure
+    row.names(cdf) <- NULL
+  }
+  cdf
+}
+
+## store make_col_df(obj, visible_only = FALSE) on an InstantiatedColumnInfo object; called by the
+## constructor and by the setters of what the column data.frame depends on (the column tree and
+## the column count format)
+update_col_df_cache <- function(obj) {
+  obj@col_df_cache <- NULL
+  obj@col_df_cache <- make_col_df(obj, visible_only = FALSE)
+  obj
+}
+
+## the stored column data.frame is derived from the other slots, so it is left out when column
+## information is compared (e.g. an object saved with an older version has none)
+.same_colinfo <- function(a, b, ignore.environment = TRUE) {
+  identical(a, b, ignore.environment = ignore.environment) ||
+    identical(.drop_col_df_cache(a), .drop_col_df_cache(b), ignore.environment = ignore.environment)
+}
+
+.drop_col_df_cache <- function(obj) {
+  if (is(obj, "InstantiatedColumnInfo") && .hasSlot(obj, "col_df_cache")) {
+    obj@col_df_cache <- NULL
+  }
+  obj
 }
 
 #' Print row/column paths summary
@@ -106,7 +145,7 @@ row_paths_summary <- function(x) {
 col_paths_summary <- function(x) {
   stopifnot(is_rtable(x))
 
-  pagdf <- make_col_df(x, visible_only = FALSE)
+  pagdf <- col_df(x)
   row.names(pagdf) <- NULL
 
   mat <- rbind(

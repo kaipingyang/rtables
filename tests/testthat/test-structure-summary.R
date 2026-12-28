@@ -69,3 +69,59 @@ test_that("vars_in_layout works", {
     character()
   )
 })
+test_that("the stored column data.frame stays in sync with make_col_df()", {
+  lyt <- basic_table(show_colcounts = TRUE) |>
+    split_cols_by("ARM") |>
+    split_cols_by("SEX", split_fun = keep_split_levels(c("F", "M"))) |>
+    split_rows_by("RACE") |>
+    analyze("AGE")
+  tbl <- build_table(lyt, ex_adsl)
+  expect_false(is.null(col_info(tbl)@col_df_cache))
+
+  expect_in_sync <- function(x) {
+    cinfo <- if (is(x, "VTableNodeInfo")) col_info(x) else x
+    if (is(cinfo, "InstantiatedColumnInfo") && !is.null(cinfo@col_df_cache)) {
+      expect_identical(cinfo@col_df_cache, make_col_df(x, visible_only = FALSE))
+    }
+    expect_identical(col_df(x), make_col_df(x, visible_only = FALSE))
+    expect_identical(col_df(x, visible_only = TRUE), make_col_df(x, visible_only = TRUE))
+    expect_identical(col_paths(x), make_col_df(x, visible_only = TRUE)$path)
+  }
+
+  expect_in_sync(tbl)
+  expect_in_sync(col_info(tbl))
+  expect_in_sync(coltree(tbl))
+
+  x <- tbl
+  col_counts(x) <- seq_len(ncol(x))
+  expect_in_sync(x)
+
+  x <- tbl
+  colcount_format(x) <- "N=xx"
+  expect_in_sync(x)
+
+  x <- tbl
+  colcount_visible(x, c("ARM", "A: Drug X")) <- FALSE
+  expect_in_sync(x)
+
+  x <- tbl
+  fnotes_at_path(x, rowpath = NULL, colpath = c("ARM", "A: Drug X")) <- "a column footnote"
+  expect_in_sync(x)
+
+  x <- tbl
+  top_left(x) <- "top left"
+  col_total(x) <- 99L
+  colcount_na_str(x) <- "-"
+  table_inset(x) <- 2L
+  expect_in_sync(x)
+
+  expect_in_sync(rm_all_colcounts(tbl))
+  expect_in_sync(tbl[, 1:3])
+  expect_in_sync(tbl[1:4, ])
+  expect_in_sync(cbind_rtables(tbl, tbl))
+
+  ## e.g. an object saved with an older version: computed on the fly, and still usable in a layout
+  x <- tbl
+  x@col_info@col_df_cache <- NULL
+  expect_in_sync(x)
+})
