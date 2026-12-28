@@ -1288,8 +1288,11 @@ setClass(
     display_columncounts = "logical",
     columncount_format = "FormatSpec",
     columncount_na_str = "character",
-    top_left = "character"
-  )
+    top_left = "character",
+    ## make_col_df(., visible_only = FALSE), filled by build_table(), see col_df()
+    col_df_cache = "ANY"
+  ),
+  prototype = list(col_df_cache = NULL)
 )
 
 #' @param treelyt (`LayoutColTree`)\cr a `LayoutColTree` object.
@@ -1425,7 +1428,7 @@ LabelRow <- function(lev = 1L,
     ## XXX that is bad but how bad remains to be seen
     ## XXX
     name = .chkname(name),
-    col_info = cinfo,
+    col_info = .drop_col_df_cache(cinfo),
     visible = vis,
     indent_modifier = as.integer(indent_mod),
     table_inset = as.integer(table_inset),
@@ -1589,7 +1592,7 @@ setClass("ElementaryTable",
       function(x) {
         if (no_colinfo(x)) {
           col_info(x) <- colinfo
-        } else if (!identical(colinfo, col_info(x), ignore.environment = TRUE)) {
+        } else if (!.same_colinfo(colinfo, col_info(x))) {
           ## split functions from function factories (e.g. add_combo_levels)
           ## have different environments so we can't use identical here
           ## all.equal requires the **values within the closures** to be the
@@ -1728,9 +1731,14 @@ ElementaryTable <- function(kids = list(),
   }
 
   if (no_colinfo(labelrow)) {
-    col_info(labelrow) <- cinfo
+    col_info(labelrow) <- .drop_col_df_cache(cinfo)
   }
   kids <- .enforce_valid_kids(kids, cinfo)
+  if (length(kids) == 0L) {
+    ## e.g. empty content tables: not updated later with the rest of the table, so keep
+    ## them without the stored column data.frame
+    cinfo <- .drop_col_df_cache(cinfo)
+  }
   tab <- new("ElementaryTable",
     children = kids,
     name = .chkname(name),
@@ -1837,7 +1845,7 @@ TableTree <- function(kids = list(),
     stop("Got table tree with content table and content position")
   }
   if (no_colinfo(labelrow)) {
-    col_info(labelrow) <- cinfo
+    col_info(labelrow) <- .drop_col_df_cache(cinfo)
   }
   if ((is.null(cont) || nrow(cont) == 0) && all(sapply(kids, is, "DataRow"))) {
     if (!is.na(page_title)) {

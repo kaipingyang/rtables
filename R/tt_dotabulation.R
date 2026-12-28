@@ -1502,6 +1502,9 @@ build_table <- function(lyt, df,
       colcount_visible(cinfo, pth) <- TRUE
     }
   }
+  ## column data.frame computed once here and shared by all nodes (see col_df())
+  cinfo <- update_col_df_cache(cinfo)
+  on.exit(.clear_col_df_cache_memo(), add = TRUE)
   rlyt <- rlayout(lyt)
   rtspl <- root_spl(rlyt)
   ctab <- .make_ctab(df, 0L,

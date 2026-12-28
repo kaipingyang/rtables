@@ -34,7 +34,64 @@ col_paths <- function(x) {
   if (!is(coltree(x), "LayoutColTree")) {
     stop("I don't know how to extract the column paths from an object of class ", class(x))
   }
-  make_col_df(x, visible_only = TRUE)$path
+  col_df(x, visible_only = TRUE)$path
+}
+
+## Column data.frame of `x`: `make_col_df(x, visible_only = FALSE)`, stored on the table's
+## column information by build_table() (and dropped by the setters that change it), computed
+## on the fly when not stored. `visible_only = TRUE` keeps the leaf columns only.
+col_df <- function(x, visible_only = FALSE) {
+  cinfo <- if (is(x, "VTableNodeInfo")) col_info(x) else x
+  cdf <- if (is(cinfo, "InstantiatedColumnInfo") && .hasSlot(cinfo, "col_df_cache")) cinfo@col_df_cache
+  if (is.null(cdf)) {
+    ## not stored: compute only what is asked for (same cost as before)
+    return(make_col_df(x, visible_only = visible_only))
+  }
+  if (visible_only) {
+    cdf <- cdf[!is.na(cdf$abs_pos), , drop = FALSE] ## is.na(abs_pos) -> non-leaf column structure
+    row.names(cdf) <- NULL
+  }
+  cdf
+}
+
+## store make_col_df(obj, visible_only = FALSE) on an InstantiatedColumnInfo object (build_table());
+## coltree<- and colcount_format<- drop it again, as the column data.frame depends on them
+## the stored copy is derived from the other slots, so it is left out when comparing column information;
+## label rows and empty tables also get the column information without it (they are not updated with
+## the rest of the table after tabulation). The last result is remembered so that all of them share one
+## object, as they shared the original (cleared at the end of build_table()).
+.col_df_cache_memo <- new.env(parent = emptyenv())
+
+.drop_col_df_cache <- function(obj) {
+  if (!is(obj, "InstantiatedColumnInfo") || !.hasSlot(obj, "col_df_cache") || is.null(obj@col_df_cache)) {
+    return(obj)
+  }
+  if (!is.null(.col_df_cache_memo$with) && identical(obj, .col_df_cache_memo$with)) {
+    return(.col_df_cache_memo$without)
+  }
+  without <- obj
+  without@col_df_cache <- NULL
+  .col_df_cache_memo$with <- obj
+  .col_df_cache_memo$without <- without
+  without
+}
+
+.clear_col_df_cache_memo <- function() {
+  .col_df_cache_memo$with <- NULL
+  .col_df_cache_memo$without <- NULL
+  invisible(NULL)
+}
+
+.same_colinfo <- function(a, b, ignore.environment = TRUE) {
+  ## the common case (same object) stays as cheap as before
+  identical(a, b, ignore.environment = ignore.environment) ||
+    identical(.drop_col_df_cache(a), .drop_col_df_cache(b), ignore.environment = ignore.environment)
+}
+
+update_col_df_cache <- function(obj) {
+  obj@col_df_cache <- NULL
+  obj@col_df_cache <- make_col_df(obj, visible_only = FALSE)
+  obj
 }
 
 #' Print row/column paths summary
@@ -106,7 +163,7 @@ row_paths_summary <- function(x) {
 col_paths_summary <- function(x) {
   stopifnot(is_rtable(x))
 
-  pagdf <- make_col_df(x, visible_only = FALSE)
+  pagdf <- col_df(x)
   row.names(pagdf) <- NULL
 
   mat <- rbind(

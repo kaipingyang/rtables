@@ -1,5 +1,8 @@
 ## rtables 0.6.17.9000
 
+### Miscellaneous
+ * `col_paths()` and `col_paths_summary()` no longer rebuild the column `data.frame` on every call: `build_table()` now stores the output of `make_col_df(visible_only = FALSE)` with the table's column information, and the setters that change it drop the stored copy (#1035).
+
 ## rtables 0.6.17
 
 ### New Features
