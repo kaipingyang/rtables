@@ -1288,8 +1288,12 @@ setClass(
     display_columncounts = "logical",
     columncount_format = "FormatSpec",
     columncount_na_str = "character",
-    top_left = "character"
-  )
+    top_left = "character",
+    ## make_col_df(., visible_only = FALSE), kept in sync by the constructor and the
+    ## setters that change it, see col_df()
+    col_df_cache = "ANY"
+  ),
+  prototype = list(col_df_cache = NULL)
 )
 
 #' @param treelyt (`LayoutColTree`)\cr a `LayoutColTree` object.
@@ -1348,7 +1352,7 @@ InstantiatedColumnInfo <- function(treelyt = LayoutColTree(colcount = total_cnt)
     dispcounts <- any(vapply(leaves, disp_ccounts, NA))
   }
 
-  new("InstantiatedColumnInfo",
+  ret <- new("InstantiatedColumnInfo",
     tree_layout = treelyt,
     subset_exprs = csubs,
     cextra_args = extras,
@@ -1359,6 +1363,7 @@ InstantiatedColumnInfo <- function(treelyt = LayoutColTree(colcount = total_cnt)
     columncount_na_str = count_na_str,
     top_left = topleft
   )
+  update_col_df_cache(ret)
 }
 
 ## TableTrees and row classes ==================================================
@@ -1589,7 +1594,7 @@ setClass("ElementaryTable",
       function(x) {
         if (no_colinfo(x)) {
           col_info(x) <- colinfo
-        } else if (!identical(colinfo, col_info(x), ignore.environment = TRUE)) {
+        } else if (!.same_colinfo(colinfo, col_info(x))) {
           ## split functions from function factories (e.g. add_combo_levels)
           ## have different environments so we can't use identical here
           ## all.equal requires the **values within the closures** to be the

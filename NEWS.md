@@ -2,6 +2,7 @@
 
 ### Miscellaneous
  * `make_col_df()` builds the column `data.frame` once from all columns instead of a one-row `data.frame` per column `rbind()`ed level by level (same result, about 13x faster).
+ * `col_paths()` and `col_paths_summary()` no longer rebuild the column `data.frame` on every call: the output of `make_col_df(visible_only = FALSE)` is stored with the column information and kept in sync by the setters that change it (#1035).
 
 ## rtables 0.6.17
 

@@ -792,7 +792,7 @@ setMethod(
                 if (no_colinfo(nxtval) && length(row_values(nxtval)) == ncol(x)) {
                   col_info(nxtval) <- col_info(x)
                 }
-                stopifnot(identical(col_info(x), col_info(nxtval)))
+                stopifnot(.same_colinfo(col_info(x), col_info(nxtval), ignore.environment = FALSE))
                 curkid <- nxtval
                 value <- value[-1]
               } else {

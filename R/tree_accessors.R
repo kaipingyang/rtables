@@ -2120,7 +2120,7 @@ setMethod(
   "coltree<-", c("InstantiatedColumnInfo", "LayoutColTree"),
   function(obj, value) {
     obj@tree_layout <- value
-    obj
+    update_col_df_cache(obj)
   }
 )
 
@@ -2873,7 +2873,7 @@ setMethod(
   "colcount_format<-", "InstantiatedColumnInfo",
   function(obj, value) {
     obj@columncount_format <- value
-    obj
+    update_col_df_cache(obj)
   }
 )
 
