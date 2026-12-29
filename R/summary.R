@@ -64,8 +64,14 @@ update_col_df_cache <- function(obj) {
 ## which then passes the column information, with its column data.frame, to every child. The
 ## setters of what the column data.frame depends on (coltree<- and colcount_format<- on
 ## InstantiatedColumnInfo) clear it, so a stored one is current and only a cleared one is rebuilt.
+## col_info<- runs once per element of a table, so the check for a stored one avoids is(), which
+## costs about 10 times more than .hasSlot()
 .fill_col_df_cache <- function(obj) {
-  if (is(obj, "InstantiatedColumnInfo") && (!.hasSlot(obj, "col_df_cache") || is.null(obj@col_df_cache))) {
+  if (.hasSlot(obj, "col_df_cache")) {
+    if (is.null(obj@col_df_cache)) {
+      obj <- update_col_df_cache(obj)
+    }
+  } else if (is(obj, "InstantiatedColumnInfo")) { ## e.g. an object saved with an older version
     obj <- update_col_df_cache(obj)
   }
   obj
