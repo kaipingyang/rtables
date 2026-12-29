@@ -1,7 +1,7 @@
 ## rtables 0.6.17.9000
 
 ### Miscellaneous
- * `col_paths()` and `col_paths_summary()` no longer rebuild the column `data.frame` on every call: the output of `make_col_df(visible_only = FALSE)` is stored with the column information and kept in sync by the setters that change it (#1035).
+ * `col_paths()` and `col_paths_summary()` no longer rebuild the column `data.frame` on every call: the output of `make_col_df(visible_only = FALSE)` is stored with the column information and rebuilt by `col_info<-`, which every change to the columns of a table goes through (#1035).
 
 ## rtables 0.6.17
 

@@ -53,12 +53,21 @@ col_df <- function(x, visible_only = FALSE) {
   cdf
 }
 
-## store make_col_df(obj, visible_only = FALSE) on an InstantiatedColumnInfo object; called by the
-## constructor and by the setters of what the column data.frame depends on (the column tree and
-## the column count format)
+## store make_col_df(obj, visible_only = FALSE) on an InstantiatedColumnInfo object (constructor)
 update_col_df_cache <- function(obj) {
   obj@col_df_cache <- NULL
   obj@col_df_cache <- make_col_df(obj, visible_only = FALSE)
+  obj
+}
+
+## called by the col_info<- methods: every change to the columns of a table ends with col_info<-,
+## which then passes the column information, with its column data.frame, to every child. The
+## setters of what the column data.frame depends on (coltree<- and colcount_format<- on
+## InstantiatedColumnInfo) clear it, so a stored one is current and only a cleared one is rebuilt.
+.fill_col_df_cache <- function(obj) {
+  if (is(obj, "InstantiatedColumnInfo") && (!.hasSlot(obj, "col_df_cache") || is.null(obj@col_df_cache))) {
+    obj <- update_col_df_cache(obj)
+  }
   obj
 }
 

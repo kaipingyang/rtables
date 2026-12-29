@@ -125,3 +125,73 @@ test_that("the stored column data.frame stays in sync with make_col_df()", {
   x@col_info@col_df_cache <- NULL
   expect_in_sync(x)
 })
+
+test_that("col_info<- passes a current column data.frame to every element of the table", {
+  lyt <- basic_table(show_colcounts = TRUE) |>
+    split_cols_by("ARM") |>
+    split_cols_by("SEX", split_fun = keep_split_levels(c("F", "M"))) |>
+    split_rows_by("RACE", split_fun = keep_split_levels(c("ASIAN", "WHITE"))) |>
+    summarize_row_groups() |>
+    split_rows_by("STRATA1") |>
+    analyze("AGE")
+  tbl <- build_table(lyt, ex_adsl)
+
+  ## the table, every subtable and row, and every content table and content row
+  all_elements <- function(x) {
+    kids <- if (is(x, "VTableTree")) tree_children(x) else list()
+    ct <- if (is(x, "TableTree") && nrow(content_table(x)) > 0) list(content_table(x)) else list()
+    c(list(x), unlist(lapply(c(ct, kids), all_elements), recursive = FALSE))
+  }
+  expect_all_current <- function(x) {
+    els <- all_elements(x)
+    expect_gt(length(els), 5L)
+    for (el in els) {
+      cdf <- col_info(el)@col_df_cache
+      expect_false(is.null(cdf))
+      expect_identical(cdf, make_col_df(el, visible_only = FALSE))
+      expect_identical(col_info(el), col_info(x))
+    }
+  }
+
+  expect_all_current(tbl)
+  expect_all_current(tbl[, 1:2])
+  expect_all_current(tbl[1:6, 2:5])
+
+  x <- tbl
+  colcount_visible(x, c("ARM", "A: Drug X", "SEX", "F")) <- FALSE
+  colcount_visible(x, c("ARM", "A: Drug X", "SEX", "M")) <- FALSE
+  expect_all_current(x)
+
+  x <- tbl
+  colcount_format(x) <- "N=xx"
+  expect_all_current(x)
+
+  x <- tbl
+  facet_colcount(x, c("ARM", "B: Placebo")) <- 7L
+  expect_all_current(x)
+
+  x <- tbl
+  fnotes_at_path(x, rowpath = NULL, colpath = c("ARM", "C: Combination")) <- "a column footnote"
+  expect_all_current(x)
+
+  ## column information changed on its own (no table involved) and then set on the table
+  cinfo <- col_info(tbl)
+  ctree <- coltree(cinfo)
+  colcount_visible(ctree, c("ARM", "B: Placebo", "SEX", "F")) <- FALSE
+  colcount_visible(ctree, c("ARM", "B: Placebo", "SEX", "M")) <- FALSE
+  coltree(cinfo) <- ctree
+  expect_null(cinfo@col_df_cache)
+  expect_identical(col_df(cinfo), make_col_df(cinfo, visible_only = FALSE))
+  x <- tbl
+  col_info(x) <- cinfo
+  expect_all_current(x)
+  expect_identical(col_df(x)$ccount_visible, make_col_df(cinfo, visible_only = FALSE)$ccount_visible)
+  expect_false(identical(col_df(x), col_df(tbl)))
+
+  ## column information with no stored column data.frame (e.g. saved with an older version)
+  cinfo <- col_info(tbl)
+  cinfo@col_df_cache <- NULL
+  x <- tbl
+  col_info(x) <- cinfo
+  expect_all_current(x)
+})

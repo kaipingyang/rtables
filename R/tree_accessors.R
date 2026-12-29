@@ -1986,7 +1986,7 @@ setGeneric("col_info<-", function(obj, value) standardGeneric("col_info<-"))
 setMethod(
   "col_info<-", "TableRow",
   function(obj, value) {
-    obj@col_info <- value
+    obj@col_info <- .fill_col_df_cache(value)
     obj
   }
 )
@@ -2008,7 +2008,7 @@ setMethod(
 setMethod(
   "col_info<-", "ElementaryTable",
   function(obj, value) {
-    obj@col_info <- value
+    obj@col_info <- .fill_col_df_cache(value)
     .set_cinfo_kids(obj)
   }
 )
@@ -2018,6 +2018,7 @@ setMethod(
 setMethod(
   "col_info<-", "TableTree",
   function(obj, value) {
+    value <- .fill_col_df_cache(value)
     obj@col_info <- value
     if (nrow(content_table(obj))) {
       ct <- content_table(obj)
@@ -2120,7 +2121,7 @@ setMethod(
   "coltree<-", c("InstantiatedColumnInfo", "LayoutColTree"),
   function(obj, value) {
     obj@tree_layout <- value
-    update_col_df_cache(obj)
+    .drop_col_df_cache(obj) ## rebuilt by col_info<-, or by col_df() on the fly
   }
 )
 
@@ -2873,7 +2874,7 @@ setMethod(
   "colcount_format<-", "InstantiatedColumnInfo",
   function(obj, value) {
     obj@columncount_format <- value
-    update_col_df_cache(obj)
+    .drop_col_df_cache(obj) ## rebuilt by col_info<-, or by col_df() on the fly
   }
 )
 
