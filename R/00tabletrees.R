@@ -47,6 +47,7 @@ setClassUnion("SubsetDef", c("expression", "logical", "integer", "numeric"))
 setClassUnion("integerOrNULL", c("NULL", "integer"))
 setClassUnion("characterOrNULL", c("NULL", "character"))
 setClassUnion("characterOrList", c("list", "character"))
+setClassUnion("data.frameOrNULL", c("NULL", "data.frame"))
 
 ## should XXX [splits, s_values, sval_labels, subset(?)] be a data.frame?
 setClass("TreePos", representation(
@@ -1289,9 +1290,10 @@ setClass(
     columncount_format = "FormatSpec",
     columncount_na_str = "character",
     top_left = "character",
-    ## make_col_df(., visible_only = FALSE), kept in sync by the constructor and the
-    ## setters that change it, see col_df()
-    col_df_cache = "ANY"
+    ## make_col_df(., visible_only = FALSE) or NULL (not computed yet). Built by the
+    ## constructor, cleared by the setters of what it depends on (coltree<-,
+    ## colcount_format<-) and rebuilt by col_info<-, see col_df()
+    col_df_cache = "data.frameOrNULL"
   ),
   prototype = list(col_df_cache = NULL)
 )
